@@ -1,0 +1,23 @@
+# Ignore local backups
+manualcopies/
+manualcopies/**
+
+# Ignore system/temp files
+.DS_Store
+node_modules/
+npm-debug.log*
+
+# clasp credentials (never commit this)
+.clasprc.json
+
+# Local clasp project config — points at THIS instance's scriptId; keep local
+.clasp.json
+# Remembered web-app deployment id used by tools/deploy.sh
+.clasp-deployment
+
+# Bootstrap working dirs for new instances (each has its own .clasp.json)
+instances/
+.clasp-test-deployment
+
+# Generated per-deploy build stamp (tools/deploy.sh)
+Build.js

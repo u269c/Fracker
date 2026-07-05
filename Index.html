@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Fracker</title>
+    <?!= include('Styles') ?>
+</head>
+<body class="<?= initialBodyClass ?>">
+
+    <div id="loadingBanner" class="sync-banner"><div class="spinner"></div> Working…</div>
+    <div id="saveIndicator" class="save-indicator hidden"><div class="spinner" style="width:12px; height:12px; border-width:2px;"></div> Saving...</div>
+
+    <header>
+        <div style="display:flex; align-items:baseline; gap:12px;">
+            <h1 style="margin:0;">Fracker</h1>
+            <span id="versionBadge" style="background:#ede9fe; color:#6d28d9; border:1px solid transparent; font-size:0.7rem; font-weight:800; padding:2px 10px; border-radius:12px; vertical-align:middle;"></span>
+            <span id="versionTagline" style="font-style: italic; color: var(--text-muted); font-size: 0.95rem;"></span>
+            <a id="sheetLink" href="#" target="_blank" rel="noopener" title="Open the underlying Google Sheet" style="display:none; font-size:0.85rem; text-decoration:none; opacity:0.45; transition:opacity 0.15s;" onmouseover="this.style.opacity='0.9'" onmouseout="this.style.opacity='0.45'">📊</a>
+        </div>
+        <div class="header-controls">
+            <div class="header-nav">
+                <button class="icon-btn" onclick="showDashboard()" title="Dashboard">🏠</button>
+                <button class="icon-btn" onclick="showInbox()" title="My Work — your assigned tasks">📥<span id="newsBadge" class="news-badge hidden"></span></button>
+            </div>
+            <div class="header-user">
+                <button class="btn-secondary" onclick="openHelp('quickstart')" title="Help — quickstart, walkthrough, features, shortcuts" style="padding:8px 12px;">❓</button>
+                <span id="userDisplay" style="font-size:0.9rem; color:var(--primary); font-weight:600; cursor:pointer;" onclick="openHelp('admin')" title="Your settings — avatar, display name, theme, digests">…</span>
+            </div>
+        </div>
+    </header>
+
+    <datalist id="userSuggestions"></datalist>
+
+    <div id="dashboardView" class="hidden">
+
+        <div style="margin-bottom:24px;">
+            <h2 style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center;">
+                <span>🗂️ Portfolios</span>
+                <button class="btn-primary" style="background:var(--accent-purple);" onclick="openModal('portfolioModal')">+ New Portfolio</button>
+            </h2>
+            <div id="portfolioCardsGrid" class="portfolio-cards-grid"></div>
+        </div>
+
+        <div class="dashboard-layout">
+            <div class="card" style="background:transparent; border:none; box-shadow:none; padding:0;">
+                <h2 style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center;">
+                    <span>Active Projects</span>
+                    <button class="btn-primary" onclick="openModal('projectModal')">+ New Project</button>
+                </h2>
+                <div id="projectCardsGrid" style="display:flex; flex-direction:column; gap:14px;"></div>
+            </div>
+            
+            <div>
+                <div class="card">
+                    <h2>Critical Bottlenecks</h2>
+                    <div id="alertContainer"></div>
+                </div>
+                <div class="card" style="margin-bottom: 0;">
+                    <h2 style="font-size:1.1rem;">🕑 Recent Activity</h2>
+                    <div id="dashboardFeed"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="inboxView" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <h2 style="font-size:1.35rem;">📥 <span>My Work</span></h2>
+            <button class="btn-secondary" onclick="showDashboard()">← Back to Main Dashboard</button>
+        </div>
+
+        <div id="inboxNews"></div>
+
+        <div class="card" style="padding:20px; margin-bottom:16px;">
+            <div class="inbox-search-row">
+                <input type="text" id="inboxQuery" placeholder="🔎 Search title, description, project…" oninput="onInboxFilterChange()" style="flex: 3 1 260px;">
+                <input type="text" id="inboxUser" list="userSuggestions" placeholder="👤 Assignee…" oninput="onInboxFilterChange()" style="flex: 1 1 140px;">
+                <span class="inbox-scope-group">
+                    <button class="inbox-scope-btn" id="scopeMe" onclick="setInboxScope('me')" title="Only my tasks">Me</button>
+                    <button class="inbox-scope-btn" id="scopeEveryone" onclick="setInboxScope('everyone')" title="Tasks for anyone">Everyone</button>
+                    <button class="inbox-scope-btn" id="scopeAll" onclick="setInboxScope('all')" title="Everything — all assignees, all statuses, no filters">All tasks</button>
+                </span>
+            </div>
+            <div class="inbox-filters">
+                <select id="inboxPriority" onchange="onInboxFilterChange()">
+                    <option value="">Any Priority</option>
+                    <option value="P0">P0 — Critical</option>
+                    <option value="P1">P1 — High</option>
+                    <option value="P2">P2 — Normal</option>
+                </select>
+                <select id="inboxStatus" onchange="onInboxFilterChange()">
+                    <option value="open">Open (not Done)</option>
+                    <option value="">Any Status</option>
+                    <option value="To Do">To Do</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Blocked">Blocked</option>
+                    <option value="Done">Done</option>
+                    <option value="Abandoned">Abandoned</option>
+                </select>
+                <select id="inboxPortfolio" onchange="onInboxFilterChange()"></select>
+                <select id="inboxProject" onchange="onInboxFilterChange()"></select>
+                <select id="inboxDue" onchange="onInboxFilterChange()">
+                    <option value="">Any Due Date</option>
+                    <option value="overdue">Overdue</option>
+                    <option value="week">Due in 7 Days</option>
+                    <option value="none">No Due Date</option>
+                </select>
+                <select id="inboxSort" onchange="onInboxFilterChange()">
+                    <option value="priority">Sort: Priority</option>
+                    <option value="due">Sort: Due Date</option>
+                    <option value="project">Sort: Project</option>
+                    <option value="portfolio">Sort: Portfolio</option>
+                    <option value="status">Sort: Status</option>
+                </select>
+                <button class="sort-dir-btn" id="inboxSortDir" onclick="toggleInboxSortDir()" title="Toggle sort direction" style="padding:5px 10px; font-size:0.75rem;">▲ Asc</button>
+                <button class="btn-secondary" onclick="resetInboxFilters()" style="padding:5px 10px; font-size:0.75rem;">Reset</button>
+            </div>
+            <div id="savedViewsRow" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:14px; padding-top:12px; border-top:1px dashed var(--border);"></div>
+        </div>
+
+        <div class="card" style="padding:20px;">
+            <h2 style="font-size:1.05rem;">
+                <span id="inboxResultTitle">Tasks</span>
+                <button class="btn-secondary" style="font-size:0.7rem; padding:3px 10px;" onclick="selectAllInbox()">☑ Select all</button>
+            </h2>
+            <div id="inboxBulkBar"></div>
+            <div id="inboxResults"></div>
+        </div>
+    </div>
+
+    <div id="portfolioView" class="hidden">
+        <div class="portfolio-tabs" id="portfolioSwitchTabs" style="margin-bottom:16px;"></div>
+
+        <div class="project-summary-layout">
+            <div>
+                <div class="card" id="portfolioDetailsHeader" style="margin-bottom:16px;"></div>
+                <div class="card" style="padding: 18px;">
+                    <h3 style="font-size:1.1rem; border-bottom:2px solid var(--bg-muted); padding-bottom:8px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+                        <span>🚀 Initiatives</span>
+                        <button class="btn-secondary" style="font-size:0.75rem; padding:4px 10px;" onclick="openModal('portfolioInitiativeModal')">+ Add</button>
+                    </h3>
+                    <div class="initiatives-vertical-list" id="portfolioInitiativesContainer"></div>
+                </div>
+            </div>
+            <div>
+                <div class="card" style="padding:20px; margin-bottom:16px;">
+                    <h3 style="font-size:1.05rem; color:var(--text-strong);">📊 Portfolio Health</h3>
+                    <div id="portfolioTelemetryContainer"></div>
+                </div>
+                <div class="card" style="padding:20px; margin-bottom:0;">
+                    <h3 style="font-size:1.05rem; color:var(--text-strong); margin-bottom:10px;">👥 Contributing Members</h3>
+                    <div id="portfolioMembersContainer"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="padding:18px;">
+            <h3 style="font-size:1.1rem; margin-bottom:6px;">🗓️ Timeline</h3>
+            <div id="portfolioTimelineContainer"></div>
+        </div>
+
+        <div class="card" style="padding: 18px;">
+            <h2>
+                <span>Projects in this portfolio</span>
+                <span style="display:flex; gap:10px; align-items:center;">
+                    <select id="attachProjectSelect" onchange="attachProjectToPortfolio(this)" style="padding:8px; border:1px solid transparent; border-radius:6px; font-size:0.85rem; font-weight:600; color:var(--text-muted); max-width:240px;"></select>
+                    <button class="btn-primary" onclick="openModal('projectModal')">+ New Project</button>
+                </span>
+            </h2>
+            <div id="portfolioProjectsList" style="display:flex; flex-direction:column; gap:14px;"></div>
+        </div>
+    </div>
+
+    <div id="projectDetailsView" class="hidden">
+        <div class="portfolio-tabs hidden" id="projectNavTabs"></div>
+        <div class="quick-switch-ribbon" id="quickSwitchRibbon"></div>
+
+        <button class="btn-primary hidden" id="backToInboxBtn" onclick="backToInbox()" style="margin-bottom:16px;">↩ Back to My Work</button>
+
+        <div class="project-summary-layout">
+            <div class="project-left-panel">
+                <div class="card" id="projectDetailsHeader" style="margin-bottom:16px;"></div>
+                <div class="card" style="padding: 18px; margin-bottom:16px;">
+                    <h3 style="font-size:1.1rem; border-bottom:2px solid var(--bg-muted); padding-bottom:8px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+                        <span>🎯 Milestones</span>
+                        <button class="btn-secondary" style="font-size:0.75rem; padding:4px 10px;" onclick="openModal('milestoneModal')">+ Add</button>
+                    </h3>
+                    <div class="initiatives-vertical-list" id="milestonesContainer"></div>
+                </div>
+                <div class="card task-table-card" id="taskTableCard" style="padding:14px;">
+                    <div class="task-table-filters" id="taskTableFilters"></div>
+                    <div class="task-table-head" id="taskTableHead"></div>
+                    <div class="tt-bulk" id="taskTableBulk"></div>
+                    <div class="task-table-scroll"><div id="taskTableRows"></div></div>
+                    <div class="task-table-foot">
+                        <span id="taskTableCount" style="font-size:0.72rem; color:var(--text-muted); font-weight:600;"></span>
+                        <button class="btn-secondary" id="taskTableExpandBtn" style="font-size:0.72rem; padding:4px 10px;" onclick="toggleTaskTableExpand()">⤢ Expand to all tasks</button>
+                    </div>
+                </div>
+            </div>
+            <div class="project-right-panel">
+                <div class="card" style="padding:20px; margin-bottom:16px;">
+                    <h3 style="font-size:1.05rem; color:var(--text-strong);">📊 Project Health</h3>
+                    <div id="projectTelemetryContainer"></div>
+                </div>
+                <div class="card" style="padding:20px; margin-bottom:0;">
+                    <h3 style="font-size:1.05rem; color:var(--text-strong); margin-bottom:10px;">👥 Contributing Members</h3>
+                    <div id="projectMembersContainer"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card kanban-board-card" style="padding: 18px; display: flex; flex-direction: column;">
+            <h2>
+                <span id="taskListTitle">Kanban Board</span>
+                <button class="btn-primary" onclick="openModal('taskModal')">+ Create Task</button>
+            </h2>
+
+            <div id="milestoneStrip" class="initiative-strip hidden" onclick="event.stopPropagation()"></div>
+
+            <div class="kanban-board">
+                <div class="kanban-column" ondragover="allowDrop(event)" ondragenter="dragEnter(event)" ondragleave="dragLeave(event)" ondrop="drop(event, 'To Do')">
+                    <div class="kanban-column-header">ToDo <span class="column-count" id="count-todo">0</span></div>
+                    <div class="kanban-cards-dropzone" id="zone-todo"></div>
+                </div>
+                <div class="kanban-column" id="column-inprogress" ondragover="allowDrop(event)" ondragenter="dragEnter(event)" ondragleave="dragLeave(event)" ondrop="drop(event, 'In Progress')">
+                    <div class="kanban-column-header">In Progress <span class="column-count" id="count-inprogress">0</span></div>
+                    <div class="kanban-cards-dropzone" id="zone-inprogress"></div>
+                </div>
+                <div class="kanban-column" ondragover="allowDrop(event)" ondragenter="dragEnter(event)" ondragleave="dragLeave(event)" ondrop="drop(event, 'Blocked')">
+                    <div class="kanban-column-header">Blocked <span class="column-count" id="count-blocked">0</span></div>
+                    <div class="kanban-cards-dropzone" id="zone-blocked"></div>
+                </div>
+                <div class="kanban-column" ondragover="allowDrop(event)" ondragenter="dragEnter(event)" ondragleave="dragLeave(event)" ondrop="drop(event, 'Done')">
+                    <div class="kanban-column-header">Completed <span class="column-count" id="count-done">0</span></div>
+                    <div class="kanban-cards-dropzone" id="zone-done"></div>
+                </div>
+                <div class="kanban-column abandoned-lane" ondragover="allowDrop(event)" ondragenter="dragEnter(event)" ondragleave="dragLeave(event)" ondrop="drop(event, 'Abandoned')">
+                    <div class="kanban-column-header">Muted <span class="column-count" id="count-abandoned">0</span></div>
+                    <div class="kanban-cards-dropzone" id="zone-abandoned"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="projectModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📁 <span><span class="modal-kicker">New</span>Create Project</span></h3>
+                <button type="button" class="modal-close" onclick="cancelModal('projectModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <form id="projectForm" onsubmit="saveProject(event)">
+                    <div class="form-group"><label>Project Name</label><input type="text" id="pName" required placeholder="e.g. Billing Revamp"></div>
+                    <div class="form-group"><label>Scope Description</label><textarea id="pDesc" rows="3" required placeholder="What is this project about?"></textarea></div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                        <div class="form-group"><label>Initial Status</label>
+                            <select id="pStatus">
+                                <option value="Planning">Planning</option><option value="Active">Active</option>
+                                <option value="Done">Done</option><option value="Abandoned">Abandoned</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>Project Lead</label><div style="display:flex; align-items:center; gap:6px;"><span class="av av-none" title="Unassigned">–</span><input type="text" id="pLead" list="userSuggestions" placeholder="name or email…" style="flex:1 1 auto; min-width:0;" oninput="refreshAvatarChip(this)"></div></div>
+                        <div class="form-group"><label>🟢 Start Date (optional)</label><input type="date" id="pStart"></div>
+                        <div class="form-group"><label>🎯 Target Date (optional)</label><input type="date" id="pTarget"></div>
+                    </div>
+                    <div class="form-group"><label>Portfolio</label><select id="pPortfolio"></select></div>
+                    <div class="modal-actions"><button type="button" class="btn-secondary" onclick="cancelModal('projectModal')">Cancel</button><button type="submit" class="btn-primary">Create Project</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="portfolioModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header" style="background: linear-gradient(135deg, #4c1d95 0%, #6d28d9 100%);">
+                <h3>🗂️ <span><span class="modal-kicker" style="color:#c4b5fd;">New</span>Create Portfolio</span></h3>
+                <button type="button" class="modal-close" onclick="cancelModal('portfolioModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <form id="portfolioForm" onsubmit="savePortfolioSubmit(event)">
+                    <div class="form-group"><label>Portfolio Name</label><input type="text" id="pfName" required placeholder="e.g. Customer Platform"></div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                        <div class="form-group"><label>Portfolio Lead</label><div style="display:flex; align-items:center; gap:6px;"><span class="av av-none" title="Unassigned">–</span><input type="text" id="pfLead" list="userSuggestions" placeholder="name or email…" style="flex:1 1 auto; min-width:0;" oninput="refreshAvatarChip(this)"></div></div>
+                        <div class="form-group"><label>Status</label>
+                            <select id="pfStatus">
+                                <option value="Active">Active</option><option value="Planning">Planning</option>
+                                <option value="Done">Done</option><option value="Abandoned">Abandoned</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group"><label>Mission / Description</label><textarea id="pfDesc" rows="3" placeholder="What outcome does this portfolio drive?"></textarea></div>
+                    <div class="modal-actions"><button type="button" class="btn-secondary" onclick="cancelModal('portfolioModal')">Cancel</button><button type="submit" class="btn-primary" style="background:var(--accent-purple);">Create Portfolio</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="milestoneModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>🎯 <span><span class="modal-kicker">New</span>Create Milestone</span></h3>
+                <button type="button" class="modal-close" onclick="cancelModal('milestoneModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <form id="milestoneForm" onsubmit="saveMilestoneSubmit(event)">
+                    <div class="le-fields">
+                        <label class="kco-flabel">Name</label>
+                        <input type="text" id="msName" required placeholder="e.g. UX Refactor">
+                        <label class="kco-flabel">Strategic Goal</label>
+                        <textarea id="msGoal" rows="3" required placeholder="What does success look like?"></textarea>
+                        <label class="kco-flabel">Color</label>
+                        <div class="le-swatches" id="msSwatches"></div>
+                        <input type="hidden" id="msColor" value="">
+                    </div>
+                    <div class="modal-actions"><button type="button" class="btn-secondary" onclick="cancelModal('milestoneModal')">Cancel</button><button type="submit" class="btn-primary">Create Milestone</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="portfolioInitiativeModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>🚀 <span><span class="modal-kicker">New</span>Create Initiative</span></h3>
+                <button type="button" class="modal-close" onclick="cancelModal('portfolioInitiativeModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <form id="portfolioInitiativeForm" onsubmit="savePortfolioInitiativeSubmit(event)">
+                    <div class="le-fields">
+                        <label class="kco-flabel">Name</label>
+                        <input type="text" id="piName" required placeholder="e.g. Enterprise Readiness">
+                        <label class="kco-flabel">Strategic Goal</label>
+                        <textarea id="piGoal" rows="3" required placeholder="What does this initiative drive across the portfolio?"></textarea>
+                        <label class="kco-flabel">Color</label>
+                        <div class="le-swatches" id="piSwatches"></div>
+                        <input type="hidden" id="piColor" value="">
+                    </div>
+                    <div class="modal-actions"><button type="button" class="btn-secondary" onclick="cancelModal('portfolioInitiativeModal')">Cancel</button><button type="submit" class="btn-primary">Create Initiative</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="taskModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>✅ <span><span class="modal-kicker">New</span>Create Task</span></h3>
+                <button type="button" class="modal-close" onclick="cancelModal('taskModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <form id="taskForm" onsubmit="saveTaskSubmit(event)">
+                    <div class="form-group"><label>Task Title</label><input type="text" id="tTitle" required placeholder="What needs to happen?"></div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                        <div class="form-group"><label>Assignee</label><div style="display:flex; align-items:center; gap:6px;"><span class="av av-none" title="Unassigned">–</span><input type="text" id="tAssignee" list="userSuggestions" required style="flex:1 1 auto; min-width:0;" oninput="refreshAvatarChip(this)"></div></div>
+                        <div class="form-group"><label>Due Date</label><input type="date" id="tDue" required></div>
+                        <div class="form-group"><label>Status</label>
+                            <select id="tStatus">
+                                <option value="To Do">To Do</option><option value="In Progress">In Progress</option>
+                                <option value="Blocked">Blocked</option><option value="Done">Done</option>
+                                <option value="Abandoned">Abandoned</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>Priority</label>
+                            <select id="tPriority">
+                                <option value="P2">P2 — Normal</option>
+                                <option value="P1">P1 — High</option>
+                                <option value="P0">P0 — Critical</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group"><label>🎯 Milestone</label><select id="tMilestones"></select></div>
+                    <div class="form-group"><label>🚀 Initiative</label><select id="tPortfolioInitiatives"></select></div>
+                    <div class="form-group"><label>Reference URL</label><input type="url" id="tUrl" placeholder="https://…"></div>
+                    <div class="form-group"><label>Description</label><textarea id="tNotes" rows="3" placeholder="Context, links, decisions…"></textarea></div>
+                    <div class="modal-actions"><button type="button" class="btn-secondary" onclick="cancelModal('taskModal')">Cancel</button><button type="submit" class="btn-primary">Create Task</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="taskUrlModal" class="modal hidden">
+        <div class="modal-content" style="max-width: 420px;">
+            <div class="modal-header">
+                <h3>🔗 <span><span class="modal-kicker">Task</span>Attach Reference Link</span></h3>
+                <button type="button" class="modal-close" onclick="closeModal('taskUrlModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="manageUrlTaskId" value="">
+                <div class="form-group">
+                    <input type="url" id="manageUrlInput" placeholder="https://..." style="width:100%;">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="closeModal('taskUrlModal')">Cancel</button>
+                    <button type="button" class="btn-primary" onclick="saveTaskUrl()">Save Link</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="taskDependencyModal" class="modal hidden">
+        <div class="modal-content" style="max-width: 420px;">
+            <div class="modal-header">
+                <h3>🛑 <span><span class="modal-kicker">Task</span>Set Blockers</span></h3>
+                <button type="button" class="modal-close" onclick="closeModal('taskDependencyModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">Select tasks that are actively blocking this item.</p>
+                <input type="hidden" id="manageDependencyTaskId" value="">
+                <div id="taskDependencyCheckboxes" style="display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto; border:1px solid transparent; padding:10px; border-radius:8px; background:var(--bg-subtle);"></div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="closeModal('taskDependencyModal')">Cancel</button>
+                    <button type="button" class="btn-primary" onclick="saveTaskDependencies()">Update Dependencies</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="avatarModal" class="modal hidden">
+        <div class="modal-content" style="max-width: 460px;">
+            <div class="modal-header">
+                <h3>😀 <span><span class="modal-kicker">Profile</span>Choose your avatar</span></h3>
+                <button type="button" class="modal-close" onclick="closeModal('avatarModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <p style="color:var(--text-muted); font-size:0.8rem; margin-bottom:10px;">Dimmed ones are taken — hover to see by whom. Click to pick.</p>
+                <div class="av-picker" id="avatarPicker" style="max-height:260px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="resetModal" class="modal hidden">
+        <div class="modal-content" style="max-width: 540px; border: 2px solid var(--danger);">
+            <div class="modal-header">
+                <h3>☠️ <span><span class="modal-kicker" style="color:var(--danger);">Administration</span>Reset workspace</span></h3>
+                <button type="button" class="modal-close" onclick="closeModal('resetModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:0.9rem; color:var(--danger); font-weight:700;">This permanently erases EVERY portfolio, project, task, milestone, initiative, comment, and all history. Users and their settings survive. There is no undo.</p>
+                <p style="font-size:0.8rem; color:var(--text-muted); margin-top:10px;">To prove you mean it: <strong>drag your avatar through the labyrinth</strong> to the 🏁 — in one continuous hold, without touching a wall.</p>
+                <div id="resetMaze" class="maze"></div>
+                <p id="mazeStatus" style="font-size:0.78rem; font-weight:700; color:var(--text-muted); margin-top:8px;">Hold your avatar and walk it from the start…</p>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="closeModal('resetModal')">Cancel</button>
+                    <button type="button" class="delete-btn" id="resetGoBtn" disabled style="opacity:0.4; font-weight:800;" onclick="doResetWorkspace(this)">☠️ Erase everything</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="labelEditorModal" class="modal hidden">
+        <div class="modal-content" style="max-width: 440px;">
+            <div class="modal-header">
+                <h3><span id="leIcon">🎯</span> <span><span class="modal-kicker" id="leKicker">Milestone</span>Edit</span></h3>
+                <button type="button" class="modal-close" onclick="closeModal('labelEditorModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="le-fields">
+                    <label class="kco-flabel">Name</label>
+                    <input type="text" id="leName" placeholder="Name…" onchange="labelEditorUpdate('name', this.value)">
+                    <label class="kco-flabel">Goal</label>
+                    <textarea id="leGoal" rows="3" placeholder="What does success look like?" onchange="labelEditorUpdate('goal', this.value)"></textarea>
+                    <label class="kco-flabel">Color</label>
+                    <div class="le-swatches" id="leSwatches"></div>
+                    <label class="kco-flabel">Progress</label>
+                    <div id="leProgress" style="padding:2px 0 4px;"></div>
+                </div>
+                <div class="le-actions">
+                    <button type="button" class="btn-secondary" style="font-size:0.8rem;" onclick="labelEditorDeps(event)">🔗 Set prerequisites</button>
+                    <button type="button" class="delete-btn" id="leDeleteBtn" onclick="labelEditorDelete(this, event)">🗑 Delete</button>
+                </div>
+                <p style="color:var(--text-faint); font-size:0.72rem; margin-top:10px;">Changes save as you go.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="depModal" class="modal hidden">
+        <div class="modal-content" style="max-width: 420px;">
+            <div class="modal-header">
+                <h3>🔗 <span><span class="modal-kicker">Prerequisites</span>Set Prerequisites</span></h3>
+                <button type="button" class="modal-close" onclick="closeModal('depModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">Pick the <span id="depModalNoun">milestone</span>s that must come before this one — its “depends on”. Concurrent ones just leave each other unchecked.</p>
+                <input type="hidden" id="manageDepId" value="">
+                <div id="depCheckboxes" style="display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto; border:1px solid transparent; padding:10px; border-radius:8px; background:var(--bg-subtle);"></div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="closeModal('depModal')">Cancel</button>
+                    <button type="button" class="btn-primary" onclick="saveDeps()">Update Prerequisites</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="taskDetailsModal" class="modal hidden">
+        <div class="modal-content" style="max-width: 580px;">
+            <div class="modal-header">
+                <h3>🔍 <span><span class="modal-kicker">Inspector</span>Task Details</span></h3>
+                <button type="button" class="modal-close" onclick="closeModal('taskDetailsModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div id="dtTitleContainer" style="margin-bottom: 16px;"></div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label style="font-size:0.75rem; font-weight:700;">Status</label>
+                        <select id="dtStatus" onchange="changeTaskStatusFromModal(this.value)" style="padding:8px; font-weight:600; border-radius:6px;">
+                            <option value="To Do">To Do</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Blocked">Blocked</option>
+                            <option value="Done">Done</option>
+                            <option value="Abandoned">Abandoned</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label style="font-size:0.75rem; font-weight:700;">Priority</label>
+                        <select id="dtPriority" onchange="inlineUpdateTaskField(document.getElementById('dtTaskId').value, 'priority', this.value)" style="padding:8px; font-weight:600; border-radius:6px;">
+                            <option value="">— None —</option>
+                            <option value="P0">P0 — Critical</option>
+                            <option value="P1">P1 — High</option>
+                            <option value="P2">P2 — Normal</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="dtMeta"></div>
+                <div id="dtWorklog"></div>
+                <div id="dtComments"></div>
+
+                <input type="hidden" id="dtTaskId" value="">
+
+                <div class="modal-actions" style="justify-content:space-between;">
+                    <span style="display:inline-flex; gap:6px;">
+                        <button type="button" class="delete-btn" id="dtDeleteBtn" onclick="requestDeleteTask(document.getElementById('dtTaskId').value, this, event)">🗑 Delete task</button>
+                        <button type="button" class="delete-btn" onclick="copyShareLink({ p: appState.currentProjectId, t: document.getElementById('dtTaskId').value }, 'Task', event)" title="Copy a direct link that opens this task">🔗 Copy link</button>
+                        <button type="button" class="delete-btn" id="dtSubBtn" onclick="toggleSub('task', document.getElementById('dtTaskId').value, event)" title="Toggle notifications for this task">🔔 Subscribe</button>
+                    </span>
+                    <button type="button" class="btn-secondary" onclick="closeModal('taskDetailsModal')">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="paletteModal" class="modal hidden" style="align-items:flex-start; padding-top:12vh;">
+        <div class="modal-content" style="max-width:560px;">
+            <input type="text" id="paletteInput" class="palette-input" placeholder="Jump to a task, project, portfolio — or run an action…"
+                   oninput="paletteSelection = 0; renderPaletteResults();" onkeydown="paletteKeydown(event)">
+            <div id="paletteResults" style="max-height:50vh; overflow-y:auto; padding:6px 0;"></div>
+        </div>
+    </div>
+
+    <div id="helpModal" class="modal hidden">
+        <div class="modal-content" style="max-width: 720px;">
+            <div class="modal-header">
+                <h3>📖 <span><span class="modal-kicker">Fracker</span>Help</span></h3>
+                <button type="button" class="modal-close" onclick="closeModal('helpModal')">✕</button>
+            </div>
+            <div class="modal-body" style="font-size:0.875rem; max-height:70vh; overflow-y:auto;">
+                <div class="help-tabs">
+                    <button class="help-tab" data-page="quickstart" onclick="showHelpPage('quickstart')">🚀 Quickstart</button>
+                    <button class="help-tab" data-page="walkthrough" onclick="showHelpPage('walkthrough')">🗂️ A Portfolio's Life</button>
+                    <button class="help-tab" data-page="features" onclick="showHelpPage('features')">📖 Features</button>
+                    <button class="help-tab" data-page="shortcuts" onclick="showHelpPage('shortcuts')">⌨️ Shortcuts</button>
+                    <button class="help-tab" data-page="admin" onclick="showHelpPage('admin')">⚙️ Settings</button>
+                </div>
+
+                <div class="help-page" id="help-quickstart">
+                    <h4>What is Fracker?</h4>
+                    <p>A lightweight program tracker that lives entirely in a Google Sheet. The hierarchy:
+                       <strong>Portfolios</strong> (big containers) hold <strong>Projects</strong>, projects hold <strong>Tasks</strong> on a kanban board.
+                       Two kinds of labels structure the work: <strong>🎯 Milestones</strong> (phases within one project, with prerequisites)
+                       and <strong>🚀 Initiatives</strong> (efforts that span all of a portfolio's projects).</p>
+                    <h4>Five steps to running work</h4>
+                    <ul>
+                        <li><strong>1. Create a portfolio</strong> — Dashboard → <em>+ New Portfolio</em>. Give it a lead and a mission.</li>
+                        <li><strong>2. Add projects</strong> — on the portfolio page, <em>+ New Project</em> (or attach existing ones). Set start and 🎯 target dates to light up the timeline.</li>
+                        <li><strong>3. Create tasks</strong> — on a project page, <em>+ Create Task</em> (or press <span class="kbd">N</span>). Due dates default to next Friday.</li>
+                        <li><strong>4. Work the board</strong> — drag cards between columns, or click a card and drive everything from its floating panel: priority, due date, assignee, labels, comments.</li>
+                        <li><strong>5. Check in daily</strong> — <strong>📥 My Work</strong> shows your tasks and what happened since your last visit; the Dashboard shows bottlenecks and health.</li>
+                    </ul>
+                    <h4>Good to know</h4>
+                    <ul>
+                        <li>Every edit <strong>saves instantly</strong> — there is no Save button. Deletes ask twice and offer Undo.</li>
+                        <li><span class="kbd">⌘</span>/<span class="kbd">Ctrl</span>+<span class="kbd">K</span> opens a command palette that jumps anywhere.</li>
+                        <li>The whole app is keyboard-friendly — see the <strong>⌨️ Shortcuts</strong> tab.</li>
+                        <li>The 📊 icon in the header opens the underlying Google Sheet — your data, always yours.</li>
+                    </ul>
+                </div>
+
+                <div class="help-page hidden" id="help-walkthrough">
+                    <h4>1. Birth: create the portfolio</h4>
+                    <p>From the Dashboard, <em>+ New Portfolio</em>. Name it, pick a lead, write the mission — what outcome this portfolio drives. It appears as a card on the Dashboard and a tab on every portfolio page.</p>
+                    <h4>2. Give it projects</h4>
+                    <p>On the portfolio page, use <em>⊕ Attach existing project…</em> or <em>+ New Project</em>. Give each project a <strong>🟢 start</strong> and <strong>🎯 target</strong> date — the 🗓️ Timeline draws a Gantt bar per project, with a today marker, and the 🎯 tag turns red when a target is missed. Drag rows or pills to set the order (it also drives the <span class="kbd">Ctrl</span>+<span class="kbd">1–9</span> jumps).</p>
+                    <h4>3. Frame the initiatives</h4>
+                    <p><strong>🚀 Initiatives</strong> are the portfolio's overarching efforts — things too big for one project ("Enterprise readiness", "Mobile parity"). Create them on the portfolio page; chain them with 🔗 <em>Set Prerequisites</em>. Their progress rolls up every tagged task across <em>all</em> member projects.</p>
+                    <h4>4. Plan each project with milestones</h4>
+                    <p>On the project page, add <strong>🎯 Milestones</strong> — the project's phases ("Design", "Build", "Beta"). Prerequisites arrange them into a strip of dependency layers above the board (🔒 = waiting on an earlier phase). Click a milestone to filter the board to its tasks.</p>
+                    <h4>5. Run the work</h4>
+                    <p>Create tasks and tag each with a milestone and/or an initiative. Day to day: open <strong>📥 My Work</strong> for your queue (filters, saved views, bulk edits), jump into a project, and drive the board with <span class="kbd">j</span><span class="kbd">k</span><span class="kbd">l</span><span class="kbd">h</span> + <span class="kbd">t</span><span class="kbd">i</span><span class="kbd">c</span><span class="kbd">b</span><span class="kbd">m</span>. Select a card to edit everything in its floating panel; <span class="kbd">↵</span> drops you into the comment box. Blocked on someone? Set 🛑 blockers and the task feeds every alert surface.</p>
+                    <h4>6. Watch it and steer</h4>
+                    <p>The portfolio page shows <strong>health</strong>, <strong>workload per person</strong> (click a name to highlight their work), <strong>blocked tasks</strong>. Enable digests (📬 tab) and leads get a Monday report with a week-over-week trend; assignees get a morning digest of overdue/due/blocked. When it's all shipped: mark the portfolio <em>Done</em>, and archive old tasks from the 📬 tab to keep loads fast.</p>
+                </div>
+
+                <div class="help-page hidden" id="help-features">
+                    <h4>Views</h4>
+                    <ul>
+                        <li><strong>🏠 Dashboard</strong> — portfolio cards (drag to reorder), all projects with per-milestone mini-strips, Critical Bottlenecks (every blocked/overdue task, click to jump), recent activity. Click a lead's name to 🔦 highlight their open work.</li>
+                        <li><strong>📥 My Work</strong> — your task queue. Search + assignee/priority/status/portfolio/project/due filters, Me/Everyone/All scopes, sortable, ★ saved views (per-user), bulk edit/delete, and a "since you were last here" feed of what others did to your tasks.</li>
+                        <li><strong>🗂️ Portfolio page</strong> — inline-editable header, health telemetry, blocked list, per-person workload, 🗓️ timeline, 🚀 initiatives, member projects.</li>
+                        <li><strong>📋 Project page</strong> — inline-editable header, health + scope/burndown chart, 🎯 milestones, a searchable <strong>task table</strong> (filters for status/priority/owner/milestone/initiative/blocked; rows behave like cards — click for the edit panel, milestone-tinted; ⤢ expands past its scroll cap), the milestone strip, and the kanban board.</li>
+                    </ul>
+                    <h4>The board</h4>
+                    <ul>
+                        <li>Columns: <strong>ToDo · In Progress · Blocked · Completed · Muted</strong> ("Muted" = status Abandoned, dimmed; "Completed" = Done). Counts live in each header; >5 In Progress turns the header amber (advisory WIP limit).</li>
+                        <li><strong>Click</strong> a card = select + floating edit panel · <strong>double-click</strong> = full inspector · <strong>drag to a column</strong> = change status · <strong>drag onto a card</strong> = slot just above it (manual order, persisted) · <strong>drag onto a project pill</strong> = move the task to that project.</li>
+                        <li><strong>Moving a task to another project</strong> (pill drop, the inspector's 📦 selector, or bulk-move in My Work — grouped by portfolio): its milestone clears (project-scoped), its initiative follows only within the same portfolio, blocker links sever, manual order resets. Undo restores everything.</li>
+                        <li><strong>Moving a project to another portfolio</strong>: the header's portfolio pill, attach/detach on a portfolio page, or drag a project row onto a portfolio card on the Dashboard. Its tasks' 🚀 initiative labels clear (portfolio-scoped); milestones follow. Undo restores both.</li>
+                        <li>Cards show: milestone color tint, red border when overdue, 🛑 blocker chips (click to locate, ✕ to unlink), 🔗 link, 📝 description, and 💬 comment count — bold "💬 N new" when others commented since you last looked.</li>
+                    </ul>
+                    <h4>Tasks</h4>
+                    <ul>
+                        <li><strong>Priorities</strong> P0/P1/P2 (default P2); <strong>due dates</strong> default to next Friday and render as relative time ("3 days", "-2 days" red = overdue).</li>
+                        <li><strong>Repeats</strong> (inspector): daily/weekly/2-weekly/monthly — completing a recurring task spawns the next occurrence, catching up past-due intervals.</li>
+                        <li><strong>🛑 Blockers</strong> link a task to the open sibling tasks blocking it. <strong>🔗 Reference URL</strong> one per task. <strong>📅 Add to Google Calendar</strong> from the inspector.</li>
+                        <li><strong>💬 Comments</strong> are append-only threads; in the panel's reply box <span class="kbd">↵</span> posts, <span class="kbd">⌘/Ctrl</span>+<span class="kbd">↵</span> posts and exits.</li>
+                    </ul>
+                    <h4>Milestones &amp; initiatives</h4>
+                    <ul>
+                        <li>Both have a name, a goal, a progress %, and 🔗 <strong>prerequisites</strong> (cycle-proof — looping options are disabled). A 🔒 badge means a prerequisite isn't finished yet (informational, never enforced).</li>
+                        <li>A task carries at most one 🎯 milestone (from its project) and one 🚀 initiative (from its project's portfolio).</li>
+                    </ul>
+                    <h4>Saving, sync &amp; safety</h4>
+                    <ul>
+                        <li>Everything saves on change, optimistically, through a queue ("Saving…" bottom-right). If someone else changed a task first, you get a conflict toast and a reload — no silent clobbering.</li>
+                        <li>The app re-syncs from the sheet every ~75s and on window focus; an open dialog or in-progress typing is never interrupted.</li>
+                        <li>All deletes are <strong>soft</strong> (two-click confirm + Undo toast); the data lives in your Google Sheet and archiving just moves rows to an Archive tab.</li>
+                    </ul>
+                    <h4>Notifications</h4>
+                    <ul>
+                        <li><strong>Opt in under ⚙️ Settings</strong> (all off by default): per scope — Tasks (comments on tasks you own; optionally meta changes), Projects (new tasks in projects you lead), Portfolios (projects added to yours) — each None / Daily digest / Immediate, plus an optional CC address.</li>
+                        <li><strong>🔔 Subscribe</strong> to any task, project, or portfolio (overlay, inspector, headers) to get the same notifications for things you don't own. Commenting on a task subscribes you automatically, so you hear about replies.</li>
+                        <li>Immediate emails come from the account of the person making the change; daily digests bundle everything into one morning email (requires the daily jobs, 📬 below). You're never notified about your own changes.</li>
+                    </ul>
+                    <h4>Sharing</h4>
+                    <ul>
+                        <li>Deep links for every view: 🔗 buttons on portfolio/project headers, "🔗 Copy link" in the inspector, or <span class="kbd">⇧</span>+<span class="kbd">L</span> anywhere. Browser back/forward work.</li>
+                        <li>To onboard teammates: share the Google Sheet with them, widen <code>access</code> in <code>appsscript.json</code>, redeploy — everyone acts as themselves.</li>
+                    </ul>
+                </div>
+
+                <div class="help-page hidden" id="help-shortcuts">
+                    <div class="help-row"><span>Go to My Work</span><span><span class="kbd">⇧</span>+<span class="kbd">I</span></span></div>
+                    <div class="help-row"><span>Go to Dashboard</span><span><span class="kbd">⇧</span>+<span class="kbd">D</span></span></div>
+                    <div class="help-row"><span>Go to portfolio #N</span><span><span class="kbd">Ctrl</span> + <span class="kbd">⇧</span> + <span class="kbd">1</span>–<span class="kbd">9</span></span></div>
+                    <div class="help-row"><span>Go to project #N (current portfolio)</span><span><span class="kbd">Ctrl</span> + <span class="kbd">1</span>–<span class="kbd">9</span></span></div>
+                    <div class="help-row"><span>Project: next / previous project</span><span><span class="kbd">&gt;</span> / <span class="kbd">&lt;</span></span></div>
+                    <div class="help-row"><span>Jump to Kanban board / task table (j/k follow)</span><span><span class="kbd">⇧</span>+<span class="kbd">K</span> / <span class="kbd">⇧</span>+<span class="kbd">T</span></span></div>
+                    <div class="help-row"><span>Undo / redo the last change</span><span><span class="kbd">z</span> / <span class="kbd">⇧</span>+<span class="kbd">Z</span></span></div>
+                    <div class="help-row"><span>Board: move / set status / comment</span><span><span class="kbd">j</span><span class="kbd">k</span><span class="kbd">l</span><span class="kbd">h</span> / <span class="kbd">t</span><span class="kbd">i</span><span class="kbd">c</span><span class="kbd">b</span><span class="kbd">m</span> / <span class="kbd">↵</span></span></div>
+                    <div class="help-row"><span>New (portfolio / project / task, per page)</span><span><span class="kbd">⇧</span>+<span class="kbd">N</span></span></div>
+                    <div class="help-row"><span>Command palette</span><span><span class="kbd">⌘</span>/<span class="kbd">Ctrl</span> + <span class="kbd">K</span></span></div>
+                    <div class="help-row"><span>Save task form / commit inspector</span><span><span class="kbd">⌘</span>/<span class="kbd">Ctrl</span> + <span class="kbd">↵</span></span></div>
+                    <div class="help-row"><span>My Work: move / open / select row</span><span><span class="kbd">j</span> <span class="kbd">k</span> / <span class="kbd">↵</span> / <span class="kbd">x</span></span></div>
+                    <div class="help-row"><span>Copy link to current view</span><span><span class="kbd">⇧</span> + <span class="kbd">L</span></span></div>
+                    <div class="help-row"><span>Close any dialog</span><span class="kbd">Esc</span></div>
+                    <div class="help-row" style="border-bottom:none;"><span>This help</span><span class="kbd">?</span></div>
+                    <p style="color:var(--text-muted); font-size:0.75rem; margin-top:12px;">Portfolio/project numbers follow the visible order — drag pills/cards to reorder.</p>
+                </div>
+
+                <div class="help-page hidden" id="help-admin">
+                    <div class="set-card">
+                        <div class="set-title">👤 Profile</div>
+                        <p class="set-desc">How you appear everywhere — cards, tables, comments, members, the header. Everyone gets a unique avatar automatically on first sign-in.</p>
+                        <div class="set-row">
+                            <label>Display name</label>
+                            <input type="text" id="displayNameInput" class="set-input" style="max-width:200px;" onchange="saveDisplayName(this)">
+                            <button class="btn-secondary" id="avatarBtn" style="font-size:0.85rem;" onclick="openAvatarModal()">❔ Choose my avatar…</button>
+                        </div>
+                        <div class="set-row">
+                            <label>Dark mode</label>
+                            <label class="switch"><input type="checkbox" id="themeSwitch" onchange="toggleTheme()"><span class="knob"></span></label>
+                        </div>
+                    </div>
+
+                    <div class="set-card">
+                        <div class="set-title">🔔 Notifications &amp; Digests</div>
+                        <p class="set-desc">Email me when others change things I own or follow. <strong>Immediate</strong> emails are sent from the account of the person making the change; <strong>Daily</strong> bundles everything into one morning email. All off by default.</p>
+                        <div class="set-row"><label>✅ Tasks</label><div class="seg" id="segTasks"></div></div>
+                        <div class="set-row"><label>📋 Projects</label><div class="seg" id="segProjects"></div></div>
+                        <div class="set-row"><label>🗂️ Portfolios</label><div class="seg" id="segPortfolios"></div></div>
+                        <div class="set-row">
+                            <label>Meta changes</label>
+                            <label class="switch"><input type="checkbox" id="notifTaskMeta" onchange="saveNotifPref('taskMeta', this.checked)"><span class="knob"></span></label>
+                            <span class="set-desc" style="margin:0;">also notify on <strong>changes</strong> to task status, priority, due date, description</span>
+                        </div>
+                        <div class="set-row">
+                            <label>CC:</label>
+                            <input type="text" id="notifCc" class="set-input" placeholder="optional@example.com" style="max-width:230px;" onchange="saveNotifPref('cc', this.value)">
+                        </div>
+                        <p id="notifDailyHint" class="hidden" style="color:var(--warning); font-size:0.75rem; margin-top:8px;">⚠️ Daily delivery needs the daily jobs — flip the switch below.</p>
+                        <div class="set-row" style="margin-top:14px; padding-top:12px; border-top:1px dashed var(--bg-inset);">
+                            <label>📬 Daily jobs</label>
+                            <label class="switch"><input type="checkbox" id="digestSwitch" onchange="toggleDigests(this)"><span class="knob"></span></label>
+                            <span class="set-desc" style="margin:0;">morning digest (overdue / due soon / blocked), trend snapshots, Monday portfolio reports — and daily notification delivery</span>
+                        </div>
+                        <div class="set-row">
+                            <button class="btn-secondary" style="font-size:0.78rem;" onclick="runServerAction('sendMyDigestNow', this, 'Digest sent — check your inbox')">📧 Email me my digest now</button>
+                            <button class="btn-secondary" style="font-size:0.78rem;" onclick="runServerAction('recordDailySnapshot', this, 'Snapshot recorded — trends start building')">📸 Record today’s snapshot</button>
+                        </div>
+                    </div>
+
+                    <div class="set-card set-admin hidden" id="adminSection">
+                        <div class="set-title">🛡️ Administration</div>
+                        <p class="set-desc">Spreadsheet-owner only. The big levers.</p>
+                        <div class="set-row">
+                            <button class="btn-secondary" style="font-size:0.78rem;" onclick="archiveOldTasksAction(this)">🗄 Archive tasks completed 90+ days ago</button>
+                            <span class="set-desc" style="margin:0;">moves long-finished rows to an Archive sheet — nothing is lost</span>
+                        </div>
+                        <div class="set-row">
+                            <button class="delete-btn" style="font-size:0.78rem; font-weight:700;" onclick="openModal('resetModal')">☠️ Reset workspace…</button>
+                            <span class="set-desc" style="margin:0;">erase every portfolio, project, task and comment</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const IDENTITY_CONTEXT = "<?= userEmail ?>";
+        const APP_URL = "<?= appUrl ?>";
+        const SHEET_URL = "<?= sheetUrl ?>";
+        const INSTANCE_DOMAIN = "<?= mailDomain ?>";
+        const INITIAL_ROUTE = { view: "<?= routeView ?>", pf: "<?= routePf ?>", p: "<?= routeP ?>", t: "<?= routeT ?>" };
+        const BUILD_TITLE = <?!= JSON.stringify(buildTitle) ?>;
+        const BUILD_WHEN = <?!= JSON.stringify(buildWhen) ?>;
+    </script>
+    <?!= include('Script') ?>
+</body>
+</html>

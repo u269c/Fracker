@@ -1,0 +1,11 @@
+# WHITELIST: push exactly the app files, nothing else. clasp replaces its
+# built-in defaults with this file, and blacklist patterns rot (a stray .js
+# or .html anywhere would become live server code) — so everything is
+# excluded, then the six real files are allowed back in.
+**/**
+!appsscript.json
+!Code.js
+!Build.js
+!Index.html
+!Script.html
+!Styles.html
