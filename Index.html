@@ -504,7 +504,7 @@
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
                     <div class="form-group" style="margin-bottom:0;">
                         <label style="font-size:0.75rem; font-weight:700;">Status</label>
-                        <select id="dtStatus" onchange="changeTaskStatusFromModal(this.value)" style="padding:8px; font-weight:600; border-radius:6px;">
+                        <select id="dtStatus" class="pill-select" data-pill-kind="status" onchange="changeTaskStatusFromModal(this.value); paintPillSelect(this)">
                             <option value="To Do">To Do</option>
                             <option value="In Progress">In Progress</option>
                             <option value="Blocked">Blocked</option>
@@ -514,7 +514,7 @@
                     </div>
                     <div class="form-group" style="margin-bottom:0;">
                         <label style="font-size:0.75rem; font-weight:700;">Priority</label>
-                        <select id="dtPriority" onchange="inlineUpdateTaskField(document.getElementById('dtTaskId').value, 'priority', this.value)" style="padding:8px; font-weight:600; border-radius:6px;">
+                        <select id="dtPriority" class="pill-select" data-pill-kind="priority" onchange="inlineUpdateTaskField(document.getElementById('dtTaskId').value, 'priority', this.value); paintPillSelect(this)">
                             <option value="">— None —</option>
                             <option value="P0">P0 — Critical</option>
                             <option value="P1">P1 — High</option>

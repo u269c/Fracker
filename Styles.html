@@ -316,7 +316,7 @@
         .tr-status { font-size: 0.62rem; padding: 1px 7px; border-radius: 9px; font-weight: 700; white-space: nowrap; text-align: center; }
         .tr-flag { text-align: center; font-size: 0.72rem; }
         /* priority chip fills its fixed track so P0/P1 sit dead-center */
-        .task-row .priority-chip { width: 100%; text-align: center; padding-left: 0; padding-right: 0; box-sizing: border-box; }
+        .task-row .priority-chip { width: 100%; justify-content: center; text-align: center; padding-left: 0; padding-right: 0; box-sizing: border-box; }
         .tr-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text-strong); }
         .tr-due { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-align: right; }
         .task-table-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 8px; flex-shrink: 0; border-top: 1px dashed var(--bg-inset); }
@@ -505,6 +505,18 @@
         .badge-planning { background: #e0f2fe; color: #0369a1; }
         .badge-done { background: #ede9fe; color: #6d28d9; }
         .badge-abandoned { background: var(--bg-muted); color: var(--text-faint); }
+
+        /* status/priority selects in the task overlay, wearing the same colored
+           pills as the task table (color comes from the pill and priority classes) */
+        select.pill-select { appearance: none; -webkit-appearance: none; border: 1px solid transparent; cursor: pointer; padding: 6px 14px; font-size: 0.8rem; font-weight: 700; border-radius: 9px; font-family: inherit; letter-spacing: 0.02em; width: fit-content; }
+        select.pill-select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+        /* the colored states carry their own dark variants and win on specificity;
+           re-assert the neutral (theme-var) ones — mirroring the table pill values
+           exactly — so `body.dark-mode select` can't override them */
+        body.dark-mode select.pill-select.pill-todo,
+        body.dark-mode select.pill-select.priority-p2 { background-color: var(--bg-inset); color: var(--text-muted); }
+        body.dark-mode select.pill-select.pill-abandoned { background-color: var(--bg-muted); color: var(--text-faint); }
+        body.dark-mode select.pill-select.priority-unset { background-color: transparent; color: var(--text-faint); }
 
         .hidden { display: none !important; }
 

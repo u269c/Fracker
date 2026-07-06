@@ -1475,6 +1475,20 @@
             return `<span class="priority-chip priority-unset" onclick="cycleTaskPriority('${tIdStr}', event)" ondblclick="event.stopPropagation()" title="No priority — click to set">P?</span>`;
         }
 
+        // Paint a status/priority <select class="pill-select"> with the colored
+        // pill matching its current value (same palette as the task table).
+        function paintPillSelect(sel) {
+            if (!sel) return;
+            sel.classList.remove('pill-todo', 'pill-inprogress', 'pill-blocked', 'pill-done', 'pill-abandoned',
+                                 'priority-p0', 'priority-p1', 'priority-p2', 'priority-unset');
+            if (sel.dataset.pillKind === 'priority') {
+                const p = (sel.value || '').toUpperCase().trim();
+                sel.classList.add(p === 'P0' ? 'priority-p0' : p === 'P1' ? 'priority-p1' : p === 'P2' ? 'priority-p2' : 'priority-unset');
+            } else {
+                sel.classList.add(TT_STATUS_PILL[sel.value] || 'pill-todo');
+            }
+        }
+
         function cycleTaskPriority(taskId, event) {
             pushTaskUndo(taskId, 'priority change on');
             if (event) event.stopPropagation();
@@ -2053,6 +2067,8 @@
             
             const tPrio = task.priority ? task.priority.toString().toUpperCase().trim() : '';
             document.getElementById('dtPriority').value = ['P0','P1','P2'].includes(tPrio) ? tPrio : '';
+            paintPillSelect(document.getElementById('dtStatus'));
+            paintPillSelect(document.getElementById('dtPriority'));
             const dtDelBtn = document.getElementById('dtDeleteBtn');
             if (dtDelBtn) { dtDelBtn.dataset.armed = ''; dtDelBtn.innerHTML = '🗑 Delete task'; dtDelBtn.classList.remove('armed-delete'); }
             const dtSub = document.getElementById('dtSubBtn');
